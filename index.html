@@ -1000,47 +1000,10 @@
     <a href="#" class="scroll-up" id="scroll-up" aria-label="Вгору">↑</a>
 
     <script>
-        // Резервні товари (використовуються, доки не підставлено реальний firebaseConfig)
-        let products = [
-            {
-                id: 1,
-                category: 'Олії та настоянки',
-                title: 'Relaxation Tincture 1000 мг',
-                price: 1290,
-                inStock: true,
-                image: 'https://placehold.co/600x420/A5A8C2/EAE6DB?text=Relaxation+Tincture',
-                description: 'М’яка ботанічна настоянка для вечірнього розслаблення, зняття напруги та спокійного сну. Зручне дозування піпеткою, приємний трав’яний аромат без різкого присмаку.'
-            },
-            {
-                id: 2,
-                category: 'Желейки',
-                title: 'Botanical Relaxation Gummies',
-                price: 980,
-                inStock: true,
-                image: 'https://placehold.co/600x420/7B6E8D/EAE6DB?text=Botanical+Gummies',
-                description: 'Жувальні пастилки з натуральними екстрактами для м’якого балансу та відновлення після насиченого дня. Кожна порція має точну концентрацію.'
-            },
-            {
-                id: 3,
-                category: 'Креми та догляд',
-                title: 'Calm Skin Balm',
-                price: 750,
-                inStock: true,
-                image: 'https://placehold.co/600x420/D4BFA2/414258?text=Calm+Skin+Balm',
-                description: 'Ніжний бальзам для шкіри з рослинними оліями, що заспокоює, зволожує та підтримує комфорт протягом дня.'
-            },
-            {
-                id: 4,
-                category: 'Олії та настоянки',
-                title: 'Deep Sleep Drops 1500 мг',
-                price: 1590,
-                inStock: false,
-                image: 'https://placehold.co/600x420/51392C/EAE6DB?text=Deep+Sleep+Drops',
-                description: 'Посилена вечірня формула для глибокого відпочинку та легкого пробудження без відчуття важкості вранці.'
-            }
-        ];
+        let products = [];
+        let databaseCategories = [];
+        let categoriesList = ['Усі товари'];
 
-        let categoriesList = ['Усі товари', ...new Set(products.map(p => p.category))];
         let activeCategory = 'Усі товари';
 
         // --- МЕНЮ ---
@@ -1200,33 +1163,37 @@
         // Функція для оновлення каталогу ззовні (з Firebase)
         window.setCatalogProducts = function (items) {
             products = items;
-            categoriesList = ['Усі товари', ...new Set(products.map(p => p.category))];
+            categoriesList = ['Усі товари', ...new Set([...databaseCategories, ...products.map(p => p.category)].filter(c => c && c !== 'Усі товари'))];
             if (!categoriesList.includes(activeCategory)) activeCategory = 'Усі товари';
             document.getElementById('selected-category').textContent = activeCategory;
             renderCategories();
             renderProducts();
         };
 
+        window.setCatalogCategories = function (items) {
+            databaseCategories = items;
+            window.setCatalogProducts(products);
+        };
         renderCategories();
         renderProducts();
     </script>
 
-    <!-- Підключення Firebase Realtime Database (замініть firebaseConfig на свої дані) -->
+    <!-- Firebase Realtime Database -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
         const firebaseConfig = {
-            apiKey: "ТВІЙ_API_KEY",
-            authDomain: "ТВІЙ_PROJECT_ID.firebaseapp.com",
-            databaseURL: "https://ТВІЙ_PROJECT_ID-default-rtdb.firebaseio.com",
-            projectId: "ТВІЙ_PROJECT_ID",
-            storageBucket: "ТВІЙ_PROJECT_ID.appspot.com",
-            messagingSenderId: "ТВІЙ_SENDER_ID",
-            appId: "ТВІЙ_APP_ID"
-        };
+        apiKey: "AIzaSyBW8pVZsATO5FU-6xoK5GFLGR4HNEWAFl8",
+        authDomain: "phytolab-v2.firebaseapp.com",
+        databaseURL: "https://phytolab-v2-default-rtdb.firebaseio.com",
+        projectId: "phytolab-v2",
+        storageBucket: "phytolab-v2.firebasestorage.app",
+        messagingSenderId: "950729998497",
+        appId: "1:950729998497:web:646d1b4d67141ad4d9f0e0",
+    };
 
-        if (!firebaseConfig.apiKey.startsWith("ТВІЙ_")) {
+        {
             const app = initializeApp(firebaseConfig);
             const db = getDatabase(app);
 
@@ -1238,7 +1205,7 @@
                 }
 
                 const items = Object.keys(data).map((key) => {
-                    const item = data[key];
+                    const item = data[key] || {};
                     return {
                         id: key,
                         category: item.category || item.cat || 'Інше',
@@ -1251,7 +1218,21 @@
                 });
 
                 window.setCatalogProducts(items);
-            });
+            }, error => console.error('Firebase products:', error));
+
+            onValue(ref(db, 'categories'), snapshot => {
+                const values = Object.values(snapshot.val() || {});
+                window.setCatalogCategories(values.filter(value => typeof value === 'string'));
+            }, error => console.error('Firebase categories:', error));
+
+            onValue(ref(db, 'contacts'), snapshot => {
+                const data = snapshot.val() || {};
+                for (const [key, ids] of [['telegram', ['tg-icon', 'tg-link']], ['instagram', ['ig-icon', 'ig-link']]]) {
+                    for (const id of ids) {
+                        document.getElementById(id).href = data[key] || '#';
+                    }
+                }
+            }, error => console.error('Firebase contacts:', error));
         }
     </script>
 </body>
