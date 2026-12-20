@@ -119,6 +119,17 @@
 input,select,textarea{box-sizing:border-box}
 @media(max-width:1000px){#icon-options{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:650px){body{padding:6px;margin:4px}.form-card{padding:14px}.category-item-text{flex-basis:100%}#cancel-cat{margin-top:6px}h2{font-size:20px}h1{font-size:24px}#icon-picker span{font-size:11px}}
+
+.category-switch{display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;background:#102c43;color:#e4fff6;border:1px solid #71e8c8;border-radius:20px;padding:6px 10px;min-width:116px;position:relative}
+.category-switch::before{content:"";width:32px;height:18px;border-radius:12px;background:#7fffd4}
+.category-switch::after{content:"";position:absolute;left:26px;width:14px;height:14px;border-radius:50%;background:#11354b;transition:left .18s}
+.category-switch[aria-checked=false]{color:#e0e6ec;border-color:#8999ac}
+.category-switch[aria-checked=false]::before{background:#94a5b6}
+.category-switch[aria-checked=false]::after{left:12px}
+.category-switch:focus-visible{outline:2px solid white;outline-offset:3px}
+.category-item.off .category-item-text{opacity:.72}
+.category-item.off{border:1px dashed #91a6ba}
+.category-switch:disabled{opacity:.6;cursor:wait}
 </style>
 </head>
 <body>
@@ -509,7 +520,15 @@ function iconSVG(choice) {
  const path=choice?.[2]||'M12 3 22 8 12 13 2 8z M2 12l10 5 10-5 M2 16l10 5 10-5';
  return '<svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
 }
+let visibilityReady=false;
+const hiddenKeys=new Set();
+function visibilityKey(name){return 'hidden_'+iconKey(name)}
+function isHidden(name){return hiddenKeys.has(visibilityKey(name))}
 function readIcons(data) {
+ visibilityReady=true;
+ hiddenKeys.clear();
+ for(const [key,value] of Object.entries(data||{})) if(key.startsWith('hidden_') && value===true)hiddenKeys.add(key);
+
  iconMap.clear();
  for(const [k,v] of Object.entries(data||{})) if(iconChoices.some(c=>c[0]===v)) iconMap.set(k,v);
 }
@@ -562,13 +581,21 @@ function renderCategoryList(){
   row.querySelector('strong').textContent=name;
   function action(text,style,hint,fn,disabled=false){
    const btn=document.createElement('button');btn.type='button';btn.textContent=text;btn.className=style;btn.disabled=disabled;
-   btn.setAttribute('aria-label',hint+' · '+name);btn.onclick=()=>{if(!savingCat)fn()};row.lastElementChild.append(btn);
+   btn.setAttribute('aria-label',hint+' · '+name);btn.onclick=()=>{if(!savingCat)fn()};row.lastElementChild.append(btn);return btn;
   }
+  const visible=!isHidden(name);
+  row.classList.toggle('off',!visible);
+  const toggle=action(!visibilityReady?'Очікування':visible?'Видно':'Сховано','category-switch','Показувати на сайті',()=>{
+   writeCategories({['categoryIcons/'+visibilityKey(name)]:visible?true:null});
+  },!visibilityReady);
+  toggle.setAttribute('role','switch');
+  toggle.setAttribute('aria-checked',String(visible));
+  toggle.title=visible?'Сховати категорію та її товари':'Показати категорію та її товари';
   action('Змінити значок','btn-edit','Змінити значок',()=>changeIcon(name));
   for(const d of [-1,1])action(d<0?'↑':'↓','btn-move',d<0?'Вгору':'Вниз',()=>{
    const next=categories.slice();[next[i],next[i+d]]=[next[i+d],next[i]];writeCategories({categories:next});
   },i+d<0||i+d>=categories.length);
-  action('×','btn-delete','Видалити',()=>{if(confirm('Видалити категорію «'+name+'»?'))writeCategories({categories:categories.filter(n=>n!==name),['categoryIcons/'+iconKey(name)]:null},editingName===name)});
+  action('×','btn-delete','Видалити',()=>{if(confirm('Видалити категорію «'+name+'»?'))writeCategories({categories:categories.filter(n=>n!==name),['categoryIcons/'+iconKey(name)]:null,['categoryIcons/'+visibilityKey(name)]:null},editingName===name)});
   list.append(row);
  });
 }
@@ -582,7 +609,7 @@ db.ref('categories').on('value',snap=>{
  categories=Object.values(snap.val()||{}).filter(n=>typeof n==='string');
  renderCategoryList();populateCategorySelect();submitCat.disabled=savingCat;
 },()=>notice.textContent='Немає доступу до категорій.');
-db.ref('categoryIcons').on('value',snap=>{readIcons(snap.val());renderCategoryList()},()=>notice.textContent='Немає доступу до значків у Firebase.');
+db.ref('categoryIcons').on('value',snap=>{readIcons(snap.val());renderCategoryList()},()=>notice.textContent='Немає доступу до значків і видимості у Firebase.');
     // Контакти
     db.ref('contacts').on('value', (snapshot) => {
         const data = snapshot.val() || {};
