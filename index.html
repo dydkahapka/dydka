@@ -1379,7 +1379,15 @@ function iconSVG(choice) {
  const path=choice?.[2]||'M12 3 22 8 12 13 2 8z M2 12l10 5 10-5 M2 16l10 5 10-5';
  return '<svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
 }
+let visibilityReady=false;
+const hiddenKeys=new Set();
+function visibilityKey(name){return 'hidden_'+iconKey(name)}
+function isHidden(name){return hiddenKeys.has(visibilityKey(name))}
 function readIcons(data) {
+ visibilityReady=true;
+ hiddenKeys.clear();
+ for(const [key,value] of Object.entries(data||{})) if(key.startsWith('hidden_') && value===true)hiddenKeys.add(key);
+
  iconMap.clear();
  for(const [k,v] of Object.entries(data||{})) if(iconChoices.some(c=>c[0]===v)) iconMap.set(k,v);
 }
@@ -1571,9 +1579,16 @@ function readIcons(data) {
         });
 
         // Функція для оновлення каталогу ззовні (з Firebase)
+        let allItems=[];
         window.setCatalogProducts = function (items) {
-            products = items;
-            categoriesList = ['Усі товари', ...new Set([...databaseCategories, ...products.map(p => p.category)].filter(c => c && c !== 'Усі товари'))];
+            allItems=items;
+            refreshVisibleCatalog();
+        };
+        function refreshVisibleCatalog(){
+            if(!visibilityReady)return;
+            products=allItems.filter(p=>!isHidden(p.category));
+            if(isHidden(document.getElementById('modal-cat').textContent))closeProductModal();
+            categoriesList = ['Усі товари', ...new Set([...databaseCategories.filter(name=>!isHidden(name)), ...products.map(p => p.category)].filter(c => c && c !== 'Усі товари'))];
             if (!categoriesList.includes(activeCategory)) activeCategory = 'Усі товари';
             renderCategories();
             renderProducts();
@@ -1581,7 +1596,7 @@ function readIcons(data) {
 
         window.setCatalogCategories = function (items) {
             databaseCategories = items;
-            window.setCatalogProducts(products);
+            refreshVisibleCatalog();
         };
         renderCategories();
         renderProducts();
@@ -1631,8 +1646,11 @@ function readIcons(data) {
 
             onValue(ref(db, 'categoryIcons'), snapshot => {
                 readIcons(snapshot.val());
-                renderCategories();
-            }, error => console.error('Firebase categoryIcons:', error));
+                refreshVisibleCatalog();
+            }, error => {
+                console.error('Firebase categoryIcons:', error);
+                document.getElementById('category-products').textContent='Не вдалося завантажити каталог. Оновіть сторінку.';
+            });
 
             onValue(ref(db, 'categories'), snapshot => {
                 const values = Object.values(snapshot.val() || {});
