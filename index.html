@@ -896,6 +896,46 @@
         .category-tile-icon svg { width:27px; height:27px; }
         .category-tile-count { font-size:11px; font-weight:600; color:var(--c-espresso); }
         @media(max-width:600px) { .category-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .category-tile { min-height:126px; padding:14px 8px; border-radius:18px; } }
+
+        /* --- КОМПАКТНИЙ ВИБІР КАТЕГОРІЙ --- */
+        .category-tiles[hidden], .category-toolbar[hidden] { display:none; }
+        .category-toolbar {
+            max-width:1000px; margin:0 auto 16px; padding:12px 16px;
+            background:var(--c-mist); border:1.5px solid var(--c-sand);
+            border-radius:20px; box-shadow:var(--shadow-soft); text-align:left;
+            display:flex; align-items:center; justify-content:space-between;
+            gap:12px; scroll-margin-top:16px; animation:fadeDown .25s ease;
+        }
+        .category-current { display:flex; align-items:center; gap:12px; min-width:0; }
+        .category-current .category-tile-icon { width:44px; height:44px; border-radius:14px; flex-shrink:0; }
+        .category-current .category-tile-icon svg { width:23px; height:23px; }
+        .category-current-details { min-width:0; }
+        .category-current-name { display:block; font-size:15px; font-weight:700; overflow-wrap:anywhere; }
+        .category-current-count { display:block; font-size:11px; color:var(--c-espresso); }
+        .category-change {
+            display:inline-flex; align-items:center; justify-content:center; gap:8px;
+            background:var(--c-ink); color:var(--c-cream); border:1px solid var(--c-ink);
+            border-radius:13px; padding:10px 14px; font:600 12px/1.35 Montserrat,sans-serif;
+            cursor:pointer; flex-shrink:0; transition:background .25s,border-color .25s;
+        }
+        .category-change:hover { background:var(--c-plum); border-color:var(--c-plum); }
+        .category-change:focus-visible { outline:2px solid var(--c-plum); outline-offset:3px; }
+        .category-change svg { width:16px; height:16px; flex-shrink:0; transition:transform .25s; }
+        .category-change[aria-expanded="true"] svg { transform:rotate(180deg); }
+        .category-tiles.is-reopened { animation:fadeDown .25s ease; }
+        .categories-section.has-selection .products-grid { margin-top:20px; }
+        @media(max-width:600px) {
+            .category-toolbar { padding:10px; gap:8px; border-radius:16px; }
+            .category-current { gap:7px; }
+            .category-current .category-tile-icon { width:36px; height:36px; }
+            .category-current .category-tile-icon svg { width:20px; height:20px; }
+            .category-current-name { font-size:13px; line-height:1.35; }
+            .category-change { padding:10px; font-size:11px; max-width:48%; }
+        }
+        @media(prefers-reduced-motion:reduce) {
+            html,body { scroll-behavior:auto; }
+            .category-toolbar,.category-tiles.is-reopened { animation:none; }
+        }
     </style>
 </head>
 <body>
@@ -956,6 +996,19 @@
         <section id="categories" class="categories-section">
             <h2 class="section-title">Категорії товарів</h2>
             <p class="section-subtitle">Оберіть категорію, щоб переглянути товари</p>
+            <div id="category-toolbar" class="category-toolbar" hidden>
+                <div class="category-current">
+                    <span id="current-category-icon" class="category-tile-icon" aria-hidden="true"></span>
+                    <div class="category-current-details" aria-live="polite">
+                        <span id="current-category-name" class="category-current-name">Усі товари</span>
+                        <span id="current-category-count" class="category-current-count"></span>
+                    </div>
+                </div>
+                <button type="button" id="category-change" class="category-change" aria-controls="categories-grid" aria-expanded="false" onclick="toggleCategoryTiles()">
+                    <span id="category-change-label">Змінити категорію</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+            </div>
             <div id="categories-grid" class="category-tiles" aria-label="Категорії товарів"></div>
             <div class="products-grid" id="category-products"></div>
         </section>
@@ -1137,12 +1190,47 @@
                 item.onclick = () => selectCategory(cat);
                 container.appendChild(item);
             });
+            updateCategoryToolbar();
+        }
+
+        function updateCategoryToolbar() {
+            const activeTile = document.querySelector('#categories-grid .category-tile.active');
+            const count = activeCategory === 'Усі товари' ? products.length : products.filter(p => p.category === activeCategory).length;
+            document.getElementById('current-category-name').textContent = activeCategory;
+            document.getElementById('current-category-count').textContent = 'Товарів: ' + count;
+            if (activeTile) document.getElementById('current-category-icon').innerHTML = activeTile.querySelector('.category-tile-icon').innerHTML;
+        }
+
+        function scrollToCategoryToolbar() {
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            requestAnimationFrame(() => document.getElementById('category-toolbar').scrollIntoView({
+                behavior: reduceMotion ? 'instant' : 'smooth', block: 'start'
+            }));
+        }
+
+        function setCategoryTilesOpen(open) {
+            const grid = document.getElementById('categories-grid');
+            const button = document.getElementById('category-change');
+            grid.hidden = !open;
+            grid.classList.toggle('is-reopened', open);
+            button.setAttribute('aria-expanded', String(open));
+            document.getElementById('category-change-label').textContent = open ? 'Згорнути' : 'Змінити категорію';
+        }
+
+        function toggleCategoryTiles() {
+            setCategoryTilesOpen(document.getElementById('categories-grid').hidden);
+            scrollToCategoryToolbar();
         }
 
         function selectCategory(cat) {
             activeCategory = cat;
             renderCategories();
             renderProducts();
+            document.getElementById('category-toolbar').hidden = false;
+            document.getElementById('categories').classList.add('has-selection');
+            setCategoryTilesOpen(false);
+            document.getElementById('category-change').focus({ preventScroll: true });
+            scrollToCategoryToolbar();
         }
 
         function renderProducts() {
