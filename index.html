@@ -1199,6 +1199,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             .ambient-mist { bottom:auto; height:100vh; height:100lvh; }
             .modal-product,.contact-modal { -webkit-backdrop-filter:none; backdrop-filter:none; background:rgba(23,21,35,.9); }
         }
+        .stock-badge.available, .stock-status:not(.out) {
+            display:inline-flex;align-items:center;gap:8px;border-radius:999px;
+            color:#29533f;background:linear-gradient(125deg,#e4f1e5,#c3dfca);
+            border:1px solid #a4cbb0;
+            box-shadow:0 2px 10px #315d4121,0 0 16px #8ac99e45,inset 0 1px #ffffff90;
+            letter-spacing:.25px;
+        }
+        .stock-badge.available::before, .stock-status:not(.out)::before {
+            content:"";width:7px;height:7px;border-radius:50%;background:#518960;
+            box-shadow:0 0 0 3px #639e7430;flex:none;
+        }
     </style>
 </head>
 <body>
@@ -1353,7 +1364,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
                 <div id="modal-cat" class="modal-category">КАТЕГОРІЯ</div>
                 <h2 id="modal-title" class="modal-title">Назва</h2>
                 <div id="modal-price" class="modal-price">0 грн</div>
-                <div id="stock-status" class="stock-status">✓ В наявності</div>
+                <div id="stock-status" class="stock-status">В наявності</div>
                 <button type="button" id="desc-toggle" class="desc-toggle-btn" onclick="toggleDescription()">Показати опис</button>
                 <p id="modal-desc" class="modal-desc"></p>
                 <div class="modal-body-footer">
@@ -1543,7 +1554,7 @@ function readIcons(data) {
                 card.innerHTML = `
                     <div class="product-thumb">
                         <img src="${p.image}" alt="${p.title}">
-                        <span class="stock-badge">${p.inStock ? 'В наявності' : 'Під замовлення'}</span>
+                        <span class="stock-badge${p.inStock ? ' available' : ''}">${p.inStock ? 'В наявності' : 'Під замовлення'}</span>
                     </div>
                     <div class="p-content">
                         <div class="p-card-cat">${p.category}</div>
@@ -1569,7 +1580,7 @@ function readIcons(data) {
             document.getElementById('modal-price').textContent = `${product.price} грн`;
 
             const stock = document.getElementById('stock-status');
-            stock.textContent = product.inStock ? '✓ В наявності' : '○ Під замовлення';
+            stock.textContent = product.inStock ? 'В наявності' : '○ Під замовлення';
             stock.className = 'stock-status' + (product.inStock ? '' : ' out');
 
             const desc = document.getElementById('modal-desc');
