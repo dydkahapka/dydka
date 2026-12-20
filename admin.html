@@ -2,6 +2,7 @@
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Admin Panel — PhytoLab</title>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
     
@@ -98,7 +99,27 @@
         }
         .btn-move { background: #6366f1; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 12px; }
         .btn-move:disabled { opacity: 0.5; cursor: not-allowed; }
-    </style>
+    
+#icon-picker{border:none;margin:18px 0;padding:0;min-width:0}
+#icon-picker legend{margin-bottom:12px;font-weight:600}
+#icon-options{display:grid;grid-template-columns:repeat(9,1fr);gap:8px}
+#icon-picker label{position:relative;cursor:pointer;margin:0}
+#icon-picker input{position:absolute;opacity:0;width:1px;height:1px}
+#icon-picker span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:12px;font-weight:600;background:#122e49;border:1px solid #ffffff42;border-radius:14px;padding:15px 2px}
+#icon-picker label:hover span{border-color:var(--accent-seafoam)}
+#icon-picker input:checked+span{background:var(--accent-seafoam);color:#102d41;border-color:transparent}
+#icon-picker input:focus-visible+span{outline:2px solid white;outline-offset:2px}
+#icon-status{display:block;min-height:24px;padding:10px 0;font-size:14px}
+#cancel-cat{background:#dae6ec}
+.category-item-text svg{flex:none;color:var(--accent-seafoam)}
+.category-item-text{overflow-wrap:anywhere;min-width:0}
+.category-item{gap:10px;flex-wrap:wrap}
+.category-controls button{min-height:36px;min-width:32px}
+.category-controls{flex-wrap:wrap}
+input,select,textarea{box-sizing:border-box}
+@media(max-width:1000px){#icon-options{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:650px){body{padding:6px;margin:4px}.form-card{padding:14px}.category-item-text{flex-basis:100%}#cancel-cat{margin-top:6px}h2{font-size:20px}h1{font-size:24px}#icon-picker span{font-size:11px}}
+</style>
 </head>
 <body>
 
@@ -182,10 +203,14 @@
 
     <div class="form-card">
         <h2>Управління категоріями</h2>
-        <div style="margin-bottom: 20px;">
-            <input type="text" id="new-category" placeholder="Назва нової категорії" style="width: 70%; margin-right: 10px;">
-            <button onclick="addCategory()">Додати категорію</button>
-        </div>
+        <form id="category-editor">
+            <label for="new-category">Назва категорії</label>
+            <input id="new-category" placeholder="Наприклад, Чай" required maxlength="90">
+            <fieldset id="icon-picker"><legend>Оберіть значок категорії</legend><div id="icon-options"></div></fieldset>
+            <button type="submit" id="save-cat" disabled>Додати категорію</button>
+            <button type="button" id="cancel-cat" hidden>Скасувати</button>
+            <output id="icon-status" role="status"></output>
+        </form>
         <div id="category-list"></div>
     <div class="form-card">
         <h2>Управління контактами</h2>
@@ -387,17 +412,6 @@
         renderTopList();
     });
 
-    db.ref('categories').on('value', (snapshot) => {
-        categories = snapshot.val() || [];
-        if (categories.length === 0) {
-            // Додати дефолтні категорії
-            categories = ['Інгалятори', 'Речовини для інгаляторів', 'Дистиляти', 'Міні Бонги', 'Гриндери-подрібнювачі', 'Ковпаки(Наперстки)', 'Суцвіття', 'Косяки'];
-            db.ref('categories').set(categories);
-        }
-        renderCategoryList();
-        populateCategorySelect();
-    });
-
     function populateSelects() {
         const newSelect = document.getElementById('new-select');
         const topSelect = document.getElementById('top-select');
@@ -473,65 +487,102 @@
         }
     };
 
-    window.addCategory = () => {
-        const input = document.getElementById('new-category');
-        const cat = input.value.trim();
-        if (!cat || categories.includes(cat)) return;
-        categories.push(cat);
-        db.ref('categories').set(categories);
-        input.value = '';
-    };
-
-    window.removeCategory = (cat) => {
-        const index = categories.indexOf(cat);
-        if (index > -1) {
-            categories.splice(index, 1);
-            db.ref('categories').set(categories);
-        }
-    };
-
-    window.moveCategory = (index, direction) => {
-        if (direction === -1 && index > 0) {
-            // Переместить вверх
-            [categories[index], categories[index - 1]] = [categories[index - 1], categories[index]];
-            db.ref('categories').set(categories);
-        } else if (direction === 1 && index < categories.length - 1) {
-            // Переместить вниз
-            [categories[index], categories[index + 1]] = [categories[index + 1], categories[index]];
-            db.ref('categories').set(categories);
-        }
-    };
-
-    function renderCategoryList() {
-        const container = document.getElementById('category-list');
-        container.innerHTML = '';
-        categories.forEach((cat, index) => {
-            const div = document.createElement('div');
-            div.className = 'category-item';
-            const moveUp = index > 0;
-            const moveDown = index < categories.length - 1;
-            div.innerHTML = `
-                <div class="category-item-text">
-                    <span style="font-weight: 600;">${cat}</span>
-                </div>
-                <div class="category-controls">
-                    <button class="btn-move" onclick="moveCategory(${index}, -1)" ${!moveUp ? 'disabled' : ''}>↑</button>
-                    <button class="btn-move" onclick="moveCategory(${index}, 1)" ${!moveDown ? 'disabled' : ''}>↓</button>
-                    <button class="btn-delete" onclick="removeCategory('${cat}')">🗑</button>
-                </div>
-            `;
-            container.appendChild(div);
-        });
-    }
-
-    function populateCategorySelect() {
-        const select = document.getElementById('p-category');
-        select.innerHTML = '<option value="">Оберіть категорію</option>';
-        categories.forEach(cat => {
-            select.innerHTML += `<option value="${cat}">${cat}</option>`;
-        });
-    }
-
+const iconChoices = [
+ ['tea','Чай','M4 10h14v4a7 7 0 0 1-14 0z M18 11h1a3 3 0 0 1 0 6h-2 M3 21h16 M8 7C5 5 10 4 8 2 M13 7c-3-2 2-3 0-5'],
+ ['distillate','Дистиляти','M9 2h6M10 2v7L4 19q-1 3 2 3h12q3 0 2-3L14 9V2M7 14q3-2 6 0t4 0M10 18h.1M14 19h.1'],
+ ['cartridge','Картриджі','M10 2h4l1 5H9z M8 7h8v12H8z M8 16h8 M10 19v3h4v-3 M11 10v3'],
+ ['vape','Вейпи','M6 7h9v13q0 2-2 2H8q-2 0-2-2z M8 7V3h5v4 M9 17h3 M18 12c5-3-3-5 2-10 M10.5 11v1'],
+ ['gummy','Желейки','M7 8a3 3 0 1 1 3-5q2-1 4 0a3 3 0 1 1 3 5q0 2-1 3c6-1 6 6 2 6 3 5-4 7-5 3h-2c-1 4-8 2-5-3-4 0-4-7 2-6q-1-1-1-3z M10 7h.1 M14 7h.1 M11 9h2 M10 15a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+ ['chocolate','Шоколад','M5 12V2h14v10 M12 2v13 M5 8h14 M4 11l8 5 8-5v11H4z M8 5h1 M15 5h1'],
+ ['mushroom','Гриби','M2 13C2 7 7 3 12 3s10 4 10 10H2z M10 13l-2 6q-1 3 4 3t4-3l-2-6 M7 9h.1 M12 6h.1 M16 10h.1'],
+ ['muffin','Мафіни','M5 12a4 4 0 0 1 1-8q1 0 2 .5c2-4 7-4 9 0A4 4 0 0 1 19 12z M5 12l2 10h10l2-10 M10 15l.5 4 M14 15l-.5 4 M8 8h.1 M13 6h.1 M16 9h.1'],
+ ['liquid','Жижки','M11 2h2l1 4h1v4l3 3v7q0 2-2 2H8q-2 0-2-2v-7l3-3V6h2z M9 10h6 M9 6h6 M12 13q-4 6 0 6t0-6z']
+];
+const iconMap = new Map();
+function iconKey(name) {return 'c_'+Array.from(new TextEncoder().encode(name),n=>n.toString(16).padStart(2,'0')).join('')}
+function iconFor(name) {
+ const key=iconMap.get(iconKey(name));
+ const label=name.trim().toLowerCase().replace('катриджі','картриджі');
+ return iconChoices.find(c=>c[0]===key)||iconChoices.find(c=>c[1].toLowerCase()===label);
+}
+function iconSVG(choice) {
+ const path=choice?.[2]||'M12 3 22 8 12 13 2 8z M2 12l10 5 10-5 M2 16l10 5 10-5';
+ return '<svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
+}
+function readIcons(data) {
+ iconMap.clear();
+ for(const [k,v] of Object.entries(data||{})) if(iconChoices.some(c=>c[0]===v)) iconMap.set(k,v);
+}
+const picker=document.getElementById('icon-picker'), editor=document.getElementById('category-editor'), categoryInput=document.getElementById('new-category'), notice=document.getElementById('icon-status'), submitCat=document.getElementById('save-cat'), cancelCat=document.getElementById('cancel-cat');
+let editingName=null, savingCat=false;
+for(const choice of iconChoices){
+ const label=document.createElement('label');
+ label.innerHTML='<input type="radio" name="icon" required value="'+choice[0]+'"><span>'+iconSVG(choice)+choice[1]+'</span>';
+ document.getElementById('icon-options').append(label);
+}
+function resetEditor(){
+ editingName=null; categoryInput.readOnly=false; categoryInput.value='';
+ picker.querySelectorAll('input').forEach(r=>r.checked=false);
+ submitCat.textContent='Додати категорію';cancelCat.hidden=true;
+}
+cancelCat.onclick=()=>{resetEditor();notice.textContent=''};
+function changeIcon(name){
+ editingName=name; categoryInput.value=name;categoryInput.readOnly=true;
+ picker.querySelectorAll('input').forEach(r=>r.checked=r.value===iconFor(name)?.[0]);
+ submitCat.textContent='Зберегти значок'; cancelCat.hidden=false; notice.textContent='';
+ editor.scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function writeCategories(changes,reset=false){
+ if(savingCat)return;
+ savingCat=true; submitCat.disabled=true;cancelCat.disabled=true;picker.disabled=true;categoryInput.disabled=true;
+ notice.textContent='Збереження…';
+ try{
+  await db.ref().update(changes);
+  if(reset)resetEditor();
+  notice.textContent='Збережено';
+ }catch(e){notice.textContent='Не вдалося зберегти. Перевірте підключення та права запису у Firebase.';}
+ finally{savingCat=false;submitCat.disabled=false;cancelCat.disabled=false;picker.disabled=false;categoryInput.disabled=false;}
+}
+editor.onsubmit=e=>{
+ e.preventDefault();
+ const cat=categoryInput.value.trim(), radio=picker.querySelector('input:checked');
+ if(!cat||cat==='Усі товари')return notice.textContent='Введіть назву категорії.';
+ if(!radio)return notice.textContent='Оберіть значок.';
+ if(editingName===null && categories.some(n=>n.toLowerCase()===cat.toLowerCase()))return notice.textContent='Така категорія вже є. Натисніть «Змінити значок».';
+ if(editingName!==null && !categories.includes(cat))return notice.textContent='Цю категорію вже видалено.';
+ const patch={['categoryIcons/'+iconKey(cat)]:radio.value};
+ if(editingName===null)patch.categories=[...categories,cat];
+ return writeCategories(patch,true);
+};
+function renderCategoryList(){
+ const list=document.getElementById('category-list');list.replaceChildren();
+ categories.forEach((name,i)=>{
+  const row=document.createElement('div'); row.className='category-item';
+  row.innerHTML='<div class="category-item-text">'+iconSVG(iconFor(name))+'<strong></strong></div><div class="category-controls"></div>';
+  row.querySelector('strong').textContent=name;
+  function action(text,style,hint,fn,disabled=false){
+   const btn=document.createElement('button');btn.type='button';btn.textContent=text;btn.className=style;btn.disabled=disabled;
+   btn.setAttribute('aria-label',hint+' · '+name);btn.onclick=()=>{if(!savingCat)fn()};row.lastElementChild.append(btn);
+  }
+  action('Змінити значок','btn-edit','Змінити значок',()=>changeIcon(name));
+  for(const d of [-1,1])action(d<0?'↑':'↓','btn-move',d<0?'Вгору':'Вниз',()=>{
+   const next=categories.slice();[next[i],next[i+d]]=[next[i+d],next[i]];writeCategories({categories:next});
+  },i+d<0||i+d>=categories.length);
+  action('×','btn-delete','Видалити',()=>{if(confirm('Видалити категорію «'+name+'»?'))writeCategories({categories:categories.filter(n=>n!==name),['categoryIcons/'+iconKey(name)]:null},editingName===name)});
+  list.append(row);
+ });
+}
+function populateCategorySelect(){
+ const select=document.getElementById('p-category'), old=select.value;
+ select.innerHTML='<option value="">Оберіть категорію</option>';
+ categories.forEach(name=>select.add(new Option(name,name)));
+ if(categories.includes(old))select.value=old;
+}
+db.ref('categories').on('value',snap=>{
+ categories=Object.values(snap.val()||{}).filter(n=>typeof n==='string');
+ renderCategoryList();populateCategorySelect();submitCat.disabled=savingCat;
+},()=>notice.textContent='Немає доступу до категорій.');
+db.ref('categoryIcons').on('value',snap=>{readIcons(snap.val());renderCategoryList()},()=>notice.textContent='Немає доступу до значків у Firebase.');
     // Контакти
     db.ref('contacts').on('value', (snapshot) => {
         const data = snapshot.val() || {};
